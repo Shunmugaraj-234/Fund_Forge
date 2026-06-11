@@ -1,0 +1,71 @@
+import { NextResponse } from 'next/server';
+import type { NextRequest } from 'next/request';
+
+// Lightweight base64 decode for token payload to stay compatible with Next.js edge-middleware runtime
+function parseJwt(token: string) {
+  try {
+    const base64Url = token.split('.')[1];
+    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+    const jsonPayload = decodeURIComponent(
+      atob(base64)
+        .split('')
+        .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+        .join('')
+    );
+    return JSON.parse(jsonPayload);
+  } catch (e) {
+    return null;
+  }
+}
+
+export function middleware(request: NextRequest) {
+  const tokenCookie = request.cookies.get('token');
+  const token = tokenCookie ? tokenCookie.value : null;
+
+  const url = request.nextUrl.clone();
+  const path = url.pathname;
+
+  const isLoggedIn = token ? !!parseJwt(token) : false;
+
+  if (path.startsWith('/login') || path.startsWith('/register')) {
+    if (isLoggedIn) {
+      url.pathname = '/dashboard/startup';
+      return NextResponse.redirect(url);
+    }
+    return NextResponse.next();
+  }
+
+  const protectedPrefixes = [
+    '/dashboard',
+    '/messages',
+    '/meetings',
+    '/notifications',
+    '/settings',
+    '/startups',
+    '/investors',
+  ];
+  const isProtected = protectedPrefixes.some((prefix) => path.startsWith(prefix));
+
+  if (isProtected) {
+    if (!isLoggedIn) {
+      url.pathname = '/login';
+      return NextResponse.redirect(url);
+    }
+  }
+
+  return NextResponse.next();
+}
+
+export const config = {
+  matcher: [
+    '/dashboard/:path*',
+    '/login',
+    '/register',
+    '/messages/:path*',
+    '/meetings/:path*',
+    '/notifications/:path*',
+    '/startups/:path*',
+    '/investors/:path*',
+    '/settings/:path*',
+  ],
+};

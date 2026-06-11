@@ -1,0 +1,436 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  STARTUP
+  INVESTOR
+  ADMIN
+}
+
+enum VerificationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum RequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum MilestoneStatus {
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum MeetingStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+}
+
+enum ReportStatus {
+  PENDING
+  RESOLVED
+}
+
+model User {
+  id                   String         @id @default(uuid())
+  email                String         @unique
+  emailVerified        DateTime?
+  passwordHash         String
+  role                 Role
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
+
+  // Reset tokens
+  passwordResetTokens  PasswordResetToken[]
+
+  // Profiles
+  startup              Startup?
+  investor             Investor?
+
+  // Relations
+  sentMessages         Message[]
+  notifications        Notification[]
+  ratingsGiven         Rating[]       @relation("RaterRelation")
+  ratingsReceived      Rating[]       @relation("RateeRelation")
+  reportsFiled         Report[]       @relation("ReporterRelation")
+  reportsAgainst       Report[]       @relation("ReportedRelation")
+  verificationsDone    Verification[] @relation("VerifierRelation")
+  refreshTokens        RefreshToken[]
+  adminLogs            AdminLog[]     @relation("AdminLogRelation")
+
+  @@index([email])
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  revoked   Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([token])
+}
+
+model PasswordResetToken {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([token])
+}
+
+model Startup {
+  id                   String             @id @default(uuid())
+  userId               String             @unique
+  user                 User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  name                 String
+  logo                 String?
+  industry             String
+  locationCountry      String
+  locationState        String
+  locationCity         String
+  fundingStage         String             // e.g. Pre-Seed, Seed, Series A, Series B
+  description          String
+  website              String
+  teamSize             Int
+  foundingYear         Int
+  revenue              Float              // Annual revenue or ARR
+  businessModel        String             // B2B, B2C, Marketplace, etc.
+  pitchDeckUrl         String?
+  registrationNumber   String             @unique
+  
+  // Dynamic Score Metrics (USPs)
+  eligibilityScore     Int                @default(0)  // Computed out of 100
+  readinessScore       Int                @default(0)  // Computed out of 100
+  trustScore           Int                @default(0)  // Computed out of 100
+  riskLevel            String             @default("LOW") // LOW, MEDIUM, HIGH
+  verificationStatus   VerificationStatus @default(PENDING)
+
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  // Relations
+  fundingRequests      FundingRequest[]
+  milestones           Milestone[]
+  documents            Document[]
+  matchScores          MatchScore[]
+  chatRooms            ChatRoom[]
+  feedbacks            Feedback[]
+  meetings             Meeting[]
+
+  @@index([industry])
+  @@index([locationCountry])
+  @@index([verificationStatus])
+  @@index([readinessScore])
+}
+
+model Investor {
+  id                   String             @id @default(uuid())
+  userId               String             @unique
+  user                 User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  name                 String
+  organization         String
+  bio                  String
+  preferredIndustries  String[]           // Array of strings (Prisma support on PG)
+  investmentRangeMin   Float              // Min investment size
+  investmentRangeMax   Float              // Max investment size
+  preferredRegions     String[]           // Target countries or regions
+  portfolioCompanies   String[]           // Existing portfolio names
+  investmentHistory    String?            // Summary text
+
+  // Dynamic Score Metrics
+  trustScore           Int                @default(0)
+  riskLevel            String             @default("LOW")
+  verificationStatus   VerificationStatus @default(PENDING)
+
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  // Relations
+  matchScores          MatchScore[]
+  chatRooms            ChatRoom[]
+  feedbacks            Feedback[]
+  meetings             Meeting[]
+  savedRequests        SavedFundingRequest[]
+
+  @@index([verificationStatus])
+}
+
+model FundingRequest {
+  id             String         @id @default(uuid())
+  startupId      String
+  startup        Startup        @relation(fields: [startupId], references: [id], onDelete: Cascade)
+  
+  amount         Float
+  purpose        String
+  equityOffered  Float          // Percentage (e.g. 5.5)
+  pitchDeckUrl   String?
+  status         RequestStatus  @default(PENDING)
+  
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  savedBy        SavedFundingRequest[]
+
+  @@index([startupId])
+  @@index([amount])
+}
+
+model SavedFundingRequest {
+  id               String         @id @default(uuid())
+  investorId       String
+  investor         Investor       @relation(fields: [investorId], references: [id], onDelete: Cascade)
+  fundingRequestId String
+  fundingRequest   FundingRequest @relation(fields: [fundingRequestId], references: [id], onDelete: Cascade)
+  createdAt        DateTime       @default(now())
+
+  @@unique([investorId, fundingRequestId])
+  @@index([investorId])
+}
+
+model MatchScore {
+  id          String   @id @default(uuid())
+  startupId   String
+  startup     Startup  @relation(fields: [startupId], references: [id], onDelete: Cascade)
+  investorId  String
+  investor    Investor @relation(fields: [investorId], references: [id], onDelete: Cascade)
+  
+  score       Int      // Match score percentage (0-100)
+  factors     String   // JSON string detailing the factors (e.g., location, industry, funding amount match)
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([startupId, investorId])
+  @@index([startupId])
+  @@index([investorId])
+}
+
+model ChatRoom {
+  id         String    @id @default(uuid())
+  startupId  String
+  startup    Startup   @relation(fields: [startupId], references: [id], onDelete: Cascade)
+  investorId String
+  investor   Investor  @relation(fields: [investorId], references: [id], onDelete: Cascade)
+  
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  messages   Message[]
+  meetings   Meeting[]
+
+  @@unique([startupId, investorId])
+  @@index([startupId])
+  @@index([investorId])
+}
+
+model Message {
+  id         String   @id @default(uuid())
+  chatRoomId String
+  chatRoom   ChatRoom @relation(fields: [chatRoomId], references: [id], onDelete: Cascade)
+  
+  senderId   String
+  sender     User     @relation(fields: [senderId], references: [id])
+  
+  text       String
+  fileUrl    String?
+  fileType   String?  // PDF, IMAGE, PITCH_DECK, etc.
+  read       Boolean  @default(false)
+  
+  createdAt  DateTime @default(now())
+
+  @@index([chatRoomId])
+  @@index([senderId])
+  @@index([createdAt])
+}
+
+model Rating {
+  id         String   @id @default(uuid())
+  raterId    String
+  rater      User     @relation("RaterRelation", fields: [raterId], references: [id], onDelete: Cascade)
+  
+  rateeId    String
+  ratee      User     @relation("RateeRelation", fields: [rateeId], references: [id], onDelete: Cascade)
+  
+  score      Int      // 1 to 5
+  review     String
+  
+  createdAt  DateTime @default(now())
+
+  @@unique([raterId, rateeId])
+  @@index([raterId])
+  @@index([rateeId])
+}
+
+model Feedback {
+  id                 String   @id @default(uuid())
+  startupId          String
+  startup            Startup  @relation(fields: [startupId], references: [id], onDelete: Cascade)
+  investorId         String
+  investor           Investor @relation(fields: [investorId], references: [id], onDelete: Cascade)
+  
+  provider           Role     // STARTUP or INVESTOR (who wrote it)
+  
+  // Startup Evaluation (only applicable if provider is INVESTOR)
+  marketPotential    Int?     // 1-5
+  teamStrength       Int?     // 1-5
+  productReadiness   Int?     // 1-5
+  businessModelScore Int?     // 1-5
+  scalability        Int?     // 1-5
+  
+  // Investor Evaluation (only applicable if provider is STARTUP)
+  communication      Int?     // 1-5
+  transparency       Int?     // 1-5
+  professionalism    Int?     // 1-5
+  
+  comment            String
+  createdAt          DateTime @default(now())
+
+  @@index([startupId])
+  @@index([investorId])
+}
+
+model Milestone {
+  id           String          @id @default(uuid())
+  startupId    String
+  startup      Startup         @relation(fields: [startupId], references: [id], onDelete: Cascade)
+  
+  title        String
+  description  String
+  dateAchieved DateTime
+  status       MilestoneStatus @default(COMPLETED)
+  
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  @@index([startupId])
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  title     String
+  content   String
+  type      String   // MESSAGE, MATCH, INTEREST, VERIFICATION, MEETING, SYSTEM
+  read      Boolean  @default(false)
+  
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([read])
+  @@index([createdAt])
+}
+
+model Verification {
+  id             String             @id @default(uuid())
+  targetId       String             // Can correspond to StartupId, InvestorId, or DocumentId
+  targetType     String             // STARTUP, INVESTOR, DOCUMENT
+  status         VerificationStatus @default(PENDING)
+  
+  verifiedById   String?
+  verifiedBy     User?              @relation("VerifierRelation", fields: [verifiedById], references: [id], onDelete: SetNull)
+  
+  comments       String?
+  
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  @@index([targetId])
+  @@index([status])
+}
+
+model Document {
+  id                 String             @id @default(uuid())
+  startupId          String
+  startup            Startup            @relation(fields: [startupId], references: [id], onDelete: Cascade)
+  
+  name               String             // e.g. Business Registration, Pitch Deck
+  fileUrl            String
+  fileType           String             // e.g. pdf, docx
+  
+  verificationStatus VerificationStatus @default(PENDING)
+  comments           String?
+  
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  @@index([startupId])
+  @@index([verificationStatus])
+}
+
+model Meeting {
+  id          String        @id @default(uuid())
+  startupId   String
+  startup     Startup       @relation(fields: [startupId], references: [id], onDelete: Cascade)
+  investorId  String
+  investor    Investor      @relation(fields: [investorId], references: [id], onDelete: Cascade)
+  chatRoomId  String?
+  chatRoom    ChatRoom?     @relation(fields: [chatRoomId], references: [id], onDelete: SetNull)
+  
+  title       String
+  description String?
+  scheduledAt DateTime
+  status      MeetingStatus @default(SCHEDULED)
+  meetingLink String?
+  
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([startupId])
+  @@index([investorId])
+  @@index([scheduledAt])
+}
+
+model Report {
+  id             String       @id @default(uuid())
+  reporterId     String
+  reporter       User         @relation("ReporterRelation", fields: [reporterId], references: [id], onDelete: Cascade)
+  
+  reportedUserId String
+  reportedUser   User         @relation("ReportedRelation", fields: [reportedUserId], references: [id], onDelete: Cascade)
+  
+  reason         String
+  details        String
+  status         ReportStatus @default(PENDING)
+  
+  createdAt     DateTime     @default(now())
+
+  @@index([reporterId])
+  @@index([reportedUserId])
+}
+
+model AdminLog {
+  id         String   @id @default(uuid())
+  adminId    String
+  admin      User     @relation("AdminLogRelation", fields: [adminId], references: [id], onDelete: Cascade)
+  action     String   // e.g. "APPROVE_DOCUMENT", "FLAG_SCAM"
+  targetType String   // e.g. "STARTUP", "DOCUMENT"
+  targetId   String
+  details    String
+  createdAt  DateTime @default(now())
+
+  @@index([adminId])
+  @@index([createdAt])
+}
