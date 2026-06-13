@@ -1,4 +1,4 @@
-// File: C:\Users\hp\.gemini\antigravity\scratch\fundforge\src\app\api\graphql\route.ts
+// File: D:\fundforge\src\app\api\graphql\route.ts
 import * as entry from '../../../../../src/app/api/graphql/route.js'
 import type { NextRequest } from 'next/server.js'
 

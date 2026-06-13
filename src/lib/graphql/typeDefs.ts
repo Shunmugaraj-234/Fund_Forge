@@ -195,9 +195,10 @@ export const typeDefs = `#graphql
   }
 
   type AuthPayload {
-    token: String!
-    refreshToken: String!
-    user: User!
+    token: String
+    refreshToken: String
+    user: User
+    requiresConfirmation: Boolean
   }
 
   type AdminAnalytics {

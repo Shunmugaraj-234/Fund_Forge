@@ -41,7 +41,7 @@ export class PubSub {
         unsubscribe();
         return { value: undefined, done: true };
       },
-      async throw(err) {
+      async throw(err: any) {
         unsubscribe();
         throw err;
       },

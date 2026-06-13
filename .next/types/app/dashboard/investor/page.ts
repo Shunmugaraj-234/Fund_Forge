@@ -1,4 +1,4 @@
-// File: C:\Users\hp\.gemini\antigravity\scratch\fundforge\src\app\dashboard\investor\page.tsx
+// File: D:\fundforge\src\app\dashboard\investor\page.tsx
 import * as entry from '../../../../../src/app/dashboard/investor/page.js'
 import type { ResolvingMetadata, ResolvingViewport } from 'next/dist/lib/metadata/types/metadata-interface.js'
 

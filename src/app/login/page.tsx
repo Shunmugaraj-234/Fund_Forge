@@ -62,9 +62,9 @@ export default function LoginPage() {
         throw new Error(json.errors[0].message);
       }
 
-      const auth = json.data?.data;
+      const auth = json.data?.login;
       if (!auth) {
-        throw new Error(json.errors?.[0]?.message || 'Login failed');
+        throw new Error('Login failed: Invalid response from server');
       }
 
       const { token, user } = auth;
@@ -123,6 +123,7 @@ export default function LoginPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="founder@ecotrack.io or investor@apex.com"
+                suppressHydrationWarning
                 className="w-full bg-slate-900/60 border border-slate-800 rounded-xl py-3 pl-10 pr-4 text-sm text-slate-200 placeholder:text-slate-600 focus:outline-none focus:border-violet-600 focus:ring-1 focus:ring-violet-600 transition-all"
               />
             </div>
@@ -144,6 +145,7 @@ export default function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
+                suppressHydrationWarning
                 className="w-full bg-slate-900/60 border border-slate-800 rounded-xl py-3 pl-10 pr-4 text-sm text-slate-200 placeholder:text-slate-600 focus:outline-none focus:border-violet-600 focus:ring-1 focus:ring-violet-600 transition-all"
               />
             </div>
@@ -152,6 +154,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
+            suppressHydrationWarning
             className="w-full py-3.5 rounded-xl bg-violet-600 hover:bg-violet-500 disabled:bg-violet-800 text-white font-bold text-xs tracking-wide shadow-md shadow-violet-600/25 transition-all flex items-center justify-center gap-2"
           >
             {loading ? (

@@ -661,7 +661,7 @@ export default function InvestorDashboard() {
               {savedRequestIds.length === 0 ? (
                 <div className="text-center py-12 text-slate-600 col-span-2">No bookmarked deals found. Explore startups and bookmark rounds.</div>
               ) : (
-                startups.filter(st => st.fundingRequests?.some(r => savedRequestIds.includes(r.id))).map(st => (
+                startups.filter(st => st.fundingRequests?.some((r: any) => savedRequestIds.includes(r.id))).map(st => (
                   <div key={st.id} className="glass-panel rounded-2xl border border-slate-900 p-6 flex justify-between items-center text-xs">
                     <div>
                       <h4 className="font-bold text-slate-200">{st.name}</h4>

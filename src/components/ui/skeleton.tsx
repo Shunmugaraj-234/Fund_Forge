@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from "react";
 
+import { cn } from "@/utils/cn";
+
 function Skeleton({ className }: { className?: string }) {
   return (
     <div

@@ -6,6 +6,15 @@ export interface AuthContext {
   userId: string;
   email: string;
   role: AppRole;
+  token?: string;
+}
+
+function normalizeRole(role: any): AppRole {
+  const value = String(role || '').toLowerCase();
+  if (value === 'startup') return 'STARTUP';
+  if (value === 'investor') return 'INVESTOR';
+  if (value === 'admin') return 'ADMIN';
+  return 'INVESTOR';
 }
 
 export async function verifyAccessTokenFromSupabase(token: string): Promise<AuthContext | null> {
@@ -25,7 +34,7 @@ export async function verifyAccessTokenFromSupabase(token: string): Promise<Auth
 
   if (profileError) return null;
 
-  const role = (profile?.role || 'INVESTOR') as AppRole;
-  return { userId: user.id, email: user.email || '', role };
+  const role = normalizeRole(profile?.role || 'investor');
+  return { userId: user.id, email: user.email || '', role, token };
 }
 

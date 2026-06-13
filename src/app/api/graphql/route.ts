@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ApolloServer } from '@apollo/server';
 import { schema } from '@/lib/graphql';
-import { AuthService } from '@/lib/auth';
+import { verifyAccessTokenFromSupabase } from '@/lib/authSupabase';
 
 async function getContextValue(req: NextRequest) {
   const authHeader = req.headers.get('authorization') || '';
@@ -13,8 +13,8 @@ async function getContextValue(req: NextRequest) {
     const tokenCookie = cookieHeader.split(';').find(c => c.trim().startsWith('token='));
     if (tokenCookie) token = tokenCookie.split('=')[1];
   }
-  const user = token ? AuthService.verifyAccessToken(token) : null;
-  return { user };
+  const user = token ? await verifyAccessTokenFromSupabase(token) : null;
+  return { user, token };
 }
 
 let server: ApolloServer | null = null;

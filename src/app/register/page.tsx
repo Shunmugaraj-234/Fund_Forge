@@ -31,6 +31,7 @@ export default function RegisterPage() {
         mutation Register($email: String!, $password: String!, $role: String!, $name: String!, $detail: String!) {
           register(email: $email, password: $password, role: $role, name: $name, detail: $detail) {
             token
+            requiresConfirmation
             user {
               id
               email
@@ -65,9 +66,28 @@ export default function RegisterPage() {
         throw new Error(json.errors[0].message);
       }
 
-      const auth = json.data?.data || json.data;
+      const auth = json.data?.register;
+      
+      if (auth?.requiresConfirmation) {
+        addToast("Registration Successful", "Please check your email to verify your account before logging in.", "success");
+        // Clear form
+        setEmail('');
+        setPassword('');
+        setName('');
+        setDetail('');
+        setLoading(false);
+        return;
+      }
+
       if (!auth?.token) {
-        throw new Error(json.errors?.[0]?.message || 'Registration failed');
+        // Fallback for success without auto-login and without confirmation flag
+        addToast("Registration Successful", "Your account has been created. You can now log in.", "success");
+        setEmail('');
+        setPassword('');
+        setName('');
+        setDetail('');
+        setLoading(false);
+        return;
       }
       
       const { token, user } = auth;
@@ -115,6 +135,7 @@ export default function RegisterPage() {
           <button
             type="button"
             onClick={() => setRole('STARTUP')}
+            suppressHydrationWarning
             className={`py-3 rounded-xl flex items-center justify-center gap-2 text-xs font-bold transition-all ${
               role === 'STARTUP' 
                 ? 'bg-violet-600 text-white shadow-md' 
@@ -127,6 +148,7 @@ export default function RegisterPage() {
           <button
             type="button"
             onClick={() => setRole('INVESTOR')}
+            suppressHydrationWarning
             className={`py-3 rounded-xl flex items-center justify-center gap-2 text-xs font-bold transition-all ${
               role === 'INVESTOR' 
                 ? 'bg-violet-600 text-white shadow-md' 
@@ -151,6 +173,7 @@ export default function RegisterPage() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder={role === 'STARTUP' ? "EcoTrack Solutions" : "Marcus Vance"}
+                suppressHydrationWarning
                 className="w-full bg-slate-900/60 border border-slate-800 rounded-xl py-3 px-4 text-sm text-slate-200 placeholder:text-slate-700 focus:outline-none focus:border-violet-600 focus:ring-1 focus:ring-violet-600 transition-all"
               />
             </div>
@@ -168,6 +191,7 @@ export default function RegisterPage() {
                   value={detail}
                   onChange={(e) => setDetail(e.target.value)}
                   placeholder={role === 'STARTUP' ? "REG-US-CA-992384" : "Apex Ventures"}
+                  suppressHydrationWarning
                   className="w-full bg-slate-900/60 border border-slate-800 rounded-xl py-3 pl-10 pr-4 text-sm text-slate-200 placeholder:text-slate-700 focus:outline-none focus:border-violet-600 focus:ring-1 focus:ring-violet-600 transition-all"
                 />
               </div>
@@ -188,6 +212,7 @@ export default function RegisterPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="founder@company.com or investor@firm.com"
+                suppressHydrationWarning
                 className="w-full bg-slate-900/60 border border-slate-800 rounded-xl py-3 pl-10 pr-4 text-sm text-slate-200 placeholder:text-slate-700 focus:outline-none focus:border-violet-600 focus:ring-1 focus:ring-violet-600 transition-all"
               />
             </div>
@@ -207,6 +232,7 @@ export default function RegisterPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Minimum 8 characters"
+                suppressHydrationWarning
                 className="w-full bg-slate-900/60 border border-slate-800 rounded-xl py-3 pl-10 pr-4 text-sm text-slate-200 placeholder:text-slate-700 focus:outline-none focus:border-violet-600 focus:ring-1 focus:ring-violet-600 transition-all"
               />
             </div>
@@ -228,6 +254,7 @@ export default function RegisterPage() {
           <button
             type="submit"
             disabled={loading}
+            suppressHydrationWarning
             className="w-full py-3.5 rounded-xl bg-violet-600 hover:bg-violet-500 disabled:bg-violet-800 text-white font-bold text-xs tracking-wide shadow-md shadow-violet-600/25 transition-all flex items-center justify-center gap-2"
           >
             {loading ? (
